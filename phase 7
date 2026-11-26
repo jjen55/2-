@@ -29,4 +29,39 @@ ADMIN-PC에서 웹 접속
 ADMIN-PC ➔ Desktop ➔ Web Browser 실행
 URL에 https://10.10.60.10 입력 접속
 관리자 계정 생성 창이 뜨면 admin / Cisco123! 설정
+화면 우측 상단의 Advanced 버튼을 눌러 전체 상세 메뉴 모드로 진입
+
+WLC 웹 관리 화면에서 Controller ➔ Interfaces ➔ New를 클릭하여 아래 2개 인터페이스를 순서대로 추가
+
+직원용 인터페이스 (wifi-staff)
+:
+Interface Name: wifi-staff / VLAN Id: 70
+Port Number: 1
+IP Address: 10.10.70.10 / Netmask: 255.255.255.0 / Gateway: 10.10.70.1
+Primary DHCP Server: 10.10.50.10 ➔ Apply
+
+게스트용 인터페이스 (wifi-guest)
+:
+Interface Name: wifi-guest / VLAN Id: 80
+Port Number: 1
+IP Address: 10.10.80.10 / Netmask: 255.255.255.0 / Gateway: 10.10.80.1
+Primary DHCP Server: 10.10.50.10 ➔ Apply
+
+1) RADIUS 서버 등록
+Security ➔ AAA ➔ RADIUS ➔ Authentication ➔ New 클릭
+Server IP: 10.10.50.40 / Shared Secret: RadKey!23 / Port: 1812 ➔ Apply
+
+2) 직원용 무선망 생성 (HANBIT-STAFF)
+WLANs ➔ Create New ➔ GoProfile Name: HANBIT-STAFF / SSID: HANBIT-STAFF / ID: 1 ➔ Apply
+General 탭: Status Enabled 체크, Interface: wifi-staff
+Security 탭 ➔ Layer 2:Layer 2 Security: WPA+WPA2 선택 WPA+WPA2 Parameters: WPA2 Policy 체크, WPA2 Encryption AES 체크
+Authentication Key Management: 802.1X 체크
+Security 탭 ➔ AAA Servers: Authentication Servers의 Server 1에서 등록한 RADIUS 서버(10.10.50.40) 선택 ➔ Apply 
+
+3) 게스트용 무선망 생성 (HANBIT-GUEST)
+WLANs ➔ Create New ➔ GoProfile Name: HANBIT-GUEST / SSID: HANBIT-GUEST / ID: 2 ➔ Apply
+General 탭: Status Enabled 체크, Interface: wifi-guest
+Security 탭 ➔ Layer 2:Layer 2 Security: WPA+WPA2 선택
+WPA+WPA2 Parameters: WPA2 Policy 체크, WPA2 Encryption AES 체크
+Authentication Key Management: PSK 체크 ➔ PSK Format ASCII, 암호 Guest!2026 입력 ➔ Apply 
 
