@@ -1,0 +1,532 @@
+SRV-NMS → Services 탭에서 NTP, SYSLOG, TFTP 세 가지를 모두 On
+
+(CORE1)
+
+enable
+configure terminal
+! --- Phase 8: SSH & VTY ACL ---
+ip domain-name hanbit.local
+username netadmin privilege 15 secret Admin!23
+crypto key generate rsa
+1024
+ip ssh version 2
+ip access-list standard MGMT-ONLY
+ permit 10.10.99.0 0.0.0.255
+ deny any log
+ exit
+line vty 0 4
+ login local
+ transport input ssh
+ access-class MGMT-ONLY in
+ exec-timeout 10 0
+ exit
+
+! --- Phase 8: 게스트 격리 ACL ---
+ip access-list extended GUEST-IN
+ remark DHCP request
+ permit udp any any eq bootps
+ remark DNS to internal DNS only
+ permit udp any host 10.10.50.10 eq domain
+ remark block all internal networks
+ deny ip any 10.0.0.0 0.255.255.255
+ remark allow internet
+ permit ip any any
+ exit
+interface Vlan80
+ ip access-group GUEST-IN in
+ exit
+
+! --- Phase 9: 운영관리 ---
+ntp server 10.10.50.40
+service timestamps log datetime msec
+logging host 10.10.50.40
+snmp-server community HanbitRO RO
+lldp run
+
+! --- Phase 10: IPv6 듀얼스택 & OSPFv3 ---
+ipv6 unicast-routing
+interface Vlan10
+ ipv6 address 2001:DB8:10:10::2/64
+ ipv6 ospf 1 area 0
+interface Vlan20
+ ipv6 address 2001:DB8:10:20::2/64
+ ipv6 ospf 1 area 0
+interface Vlan50
+ ipv6 address 2001:DB8:10:50::2/64
+ ipv6 ospf 1 area 0
+interface GigabitEthernet1/0/24
+ ipv6 address 2001:DB8:10:FF00::2/64
+ ipv6 ospf 1 area 0
+ exit
+ipv6 router ospf 1
+ router-id 1.1.1.1
+ passive-interface Vlan10
+ passive-interface Vlan20
+ passive-interface Vlan50
+ exit
+end
+
+! --- 붙여넣기 후 [ ] 질문이 나오면 Enter 입력 ---
+
+copy running-config startup-config
+
+copy running-config tftp:
+10.10.50.40
+CORE1-confg
+
+(CORE2)
+
+enable
+configure terminal
+! --- Phase 8: SSH & VTY ACL ---
+ip domain-name hanbit.local
+username netadmin privilege 15 secret Admin!23
+crypto key generate rsa
+1024
+ip ssh version 2
+ip access-list standard MGMT-ONLY
+ permit 10.10.99.0 0.0.0.255
+ deny any log
+ exit
+line vty 0 4
+ login local
+ transport input ssh
+ access-class MGMT-ONLY in
+ exec-timeout 10 0
+ exit
+
+! --- Phase 8: 게스트 격리 ACL ---
+ip access-list extended GUEST-IN
+ remark DHCP request
+ permit udp any any eq bootps
+ remark DNS to internal DNS only
+ permit udp any host 10.10.50.10 eq domain
+ remark block all internal networks
+ deny ip any 10.0.0.0 0.255.255.255
+ remark allow internet
+ permit ip any any
+ exit
+interface Vlan80
+ ip access-group GUEST-IN in
+ exit
+
+! --- Phase 9: 운영관리 ---
+ntp server 10.10.50.40
+service timestamps log datetime msec
+logging host 10.10.50.40
+snmp-server community HanbitRO RO
+lldp run
+
+! --- Phase 10: IPv6 듀얼스택 & OSPFv3 ---
+ipv6 unicast-routing
+interface Vlan10
+ ipv6 address 2001:DB8:10:10::3/64
+ ipv6 ospf 1 area 0
+interface Vlan20
+ ipv6 address 2001:DB8:10:20::3/64
+ ipv6 ospf 1 area 0
+interface Vlan50
+ ipv6 address 2001:DB8:10:50::3/64
+ ipv6 ospf 1 area 0
+interface GigabitEthernet1/0/24
+ ipv6 address 2001:DB8:10:FF04::2/64
+ ipv6 ospf 1 area 0
+ exit
+ipv6 router ospf 1
+ router-id 2.2.2.2
+ passive-interface Vlan10
+ passive-interface Vlan20
+ passive-interface Vlan50
+ exit
+end
+
+copy running-config startup-config
+
+copy running-config tftp:
+10.10.50.40
+CORE2-confg
+
+(ACC1)
+
+enable
+configure terminal
+! --- Phase 8-1: SSH & VTY ACL ---
+ip domain-name hanbit.local
+username netadmin privilege 15 secret Admin!23
+crypto key generate rsa
+1024
+ip ssh version 2
+ip access-list standard MGMT-ONLY
+ permit 10.10.99.0 0.0.0.255
+ deny any log
+ exit
+line vty 0 4
+ login local
+ transport input ssh
+ access-class MGMT-ONLY in
+ exec-timeout 10 0
+ exit
+
+! --- Phase 8-3: Access 포트 보안 & DHCP Snooping ---
+interface range FastEthernet0/1 - 2
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree bpduguard enable
+ exit
+interface FastEthernet0/23
+ spanning-tree bpduguard enable
+ exit
+ip dhcp snooping
+ip dhcp snooping vlan 10,20
+no ip dhcp snooping information option
+interface range GigabitEthernet0/1 - 2
+ ip dhcp snooping trust
+ exit
+
+! --- Phase 9: 운영관리 ---
+ntp server 10.10.50.40
+service timestamps log datetime msec
+logging host 10.10.50.40
+snmp-server community HanbitRO RO
+lldp run
+end
+
+copy running-config startup-config
+
+copy running-config tftp:
+10.10.50.40
+ACC1-confg
+
+(ACC2)
+
+enable
+configure terminal
+! --- Phase 8-1: SSH & VTY ACL ---
+ip domain-name hanbit.local
+username netadmin privilege 15 secret Admin!23
+crypto key generate rsa
+1024
+ip ssh version 2
+ip access-list standard MGMT-ONLY
+ permit 10.10.99.0 0.0.0.255
+ deny any log
+ exit
+line vty 0 4
+ login local
+ transport input ssh
+ access-class MGMT-ONLY in
+ exec-timeout 10 0
+ exit
+
+! --- Phase 8-3: Access 포트 보안 & DHCP Snooping (VLAN 60 포함) ---
+interface range FastEthernet0/1 - 2
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree bpduguard enable
+ exit
+interface FastEthernet0/10
+ spanning-tree bpduguard enable
+ exit
+ip dhcp snooping
+ip dhcp snooping vlan 10,20,60
+no ip dhcp snooping information option
+interface range GigabitEthernet0/1 - 2
+ ip dhcp snooping trust
+ exit
+
+! --- Phase 9: 운영관리 ---
+ntp server 10.10.50.40
+service timestamps log datetime msec
+logging host 10.10.50.40
+snmp-server community HanbitRO RO
+lldp run
+end
+
+copy running-config startup-config
+
+copy running-config tftp:
+10.10.50.40
+ACC2-confg
+
+
+(SRV-SW)
+
+enable
+configure terminal
+! --- Phase 8-1: SSH & VTY ACL ---
+ip domain-name hanbit.local
+username netadmin privilege 15 secret Admin!23
+crypto key generate rsa
+1024
+ip ssh version 2
+ip access-list standard MGMT-ONLY
+ permit 10.10.99.0 0.0.0.255
+ deny any log
+ exit
+line vty 0 4
+ login local
+ transport input ssh
+ access-class MGMT-ONLY in
+ exec-timeout 10 0
+ exit
+
+! --- Phase 9: 운영관리 ---
+ntp server 10.10.50.40
+service timestamps log datetime msec
+logging host 10.10.50.40
+snmp-server community HanbitRO RO
+lldp run
+end
+
+copy running-config startup-config
+
+copy running-config tftp:
+10.10.50.40
+SRV-SW-confg
+
+
+(HQ-EDGE)
+
+enable
+configure terminal
+! --- Phase 8-1: SSH & VTY ACL ---
+ip domain-name hanbit.local
+username netadmin privilege 15 secret Admin!23
+crypto key generate rsa
+1024
+ip ssh version 2
+ip access-list standard MGMT-ONLY
+ permit 10.10.99.0 0.0.0.255
+ deny any log
+ exit
+line vty 0 4
+ login local
+ transport input ssh
+ access-class MGMT-ONLY in
+ exec-timeout 10 0
+ exit
+
+! --- Phase 9: 운영관리 ---
+ntp server 10.10.50.40
+service timestamps log datetime msec
+logging host 10.10.50.40
+snmp-server community HanbitRO RO
+lldp run
+
+! --- Phase 10: IPv6 듀얼스택 & OSPFv3 ---
+ipv6 unicast-routing
+interface GigabitEthernet0/0
+ ipv6 address 2001:DB8:10:FF00::1/64
+ ipv6 ospf 1 area 0
+interface GigabitEthernet0/1
+ ipv6 address 2001:DB8:10:FF04::1/64
+ ipv6 ospf 1 area 0
+interface Serial0/0/0
+ ipv6 address 2001:DB8:12::1/64
+ ipv6 ospf 1 area 0
+ exit
+ipv6 router ospf 1
+ router-id 3.3.3.3
+ exit
+end
+
+copy running-config startup-config
+
+copy running-config tftp:
+10.10.50.40
+HQ-EDGE-confg
+
+(BR-R)
+
+enable
+configure terminal
+! --- Phase 8-1: SSH & VTY ACL ---
+ip domain-name hanbit.local
+username netadmin privilege 15 secret Admin!23
+crypto key generate rsa
+1024
+ip ssh version 2
+ip access-list standard MGMT-ONLY
+ permit 10.10.99.0 0.0.0.255
+ deny any log
+ exit
+line vty 0 4
+ login local
+ transport input ssh
+ access-class MGMT-ONLY in
+ exec-timeout 10 0
+ exit
+
+! --- Phase 9: 운영관리 ---
+ntp server 10.10.50.40
+service timestamps log datetime msec
+logging host 10.10.50.40
+snmp-server community HanbitRO RO
+lldp run
+
+! --- Phase 10: IPv6 듀얼스택 & OSPFv3 ---
+ipv6 unicast-routing
+interface Serial0/0/0
+ ipv6 address 2001:DB8:12::2/64
+ ipv6 ospf 1 area 0
+interface GigabitEthernet0/0.110
+ ipv6 address 2001:DB8:20:110::1/64
+ ipv6 ospf 1 area 0
+ exit
+ipv6 router ospf 1
+ router-id 4.4.4.4
+ passive-interface GigabitEthernet0/0.110
+ exit
+end
+
+copy running-config startup-config
+
+copy running-config tftp:
+10.10.50.40
+BR-R-confg
+
+
+(BR-SW)
+
+enable
+configure terminal
+! --- Phase 8-1: SSH & VTY ACL ---
+ip domain-name hanbit.local
+username netadmin privilege 15 secret Admin!23
+crypto key generate rsa
+1024
+ip ssh version 2
+ip access-list standard MGMT-ONLY
+ permit 10.10.99.0 0.0.0.255
+ deny any log
+ exit
+line vty 0 4
+ login local
+ transport input ssh
+ access-class MGMT-ONLY in
+ exec-timeout 10 0
+ exit
+
+! --- Phase 8-3: Access 포트 보안 & DHCP Snooping (VLAN 110) ---
+interface range FastEthernet0/1 - 2
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree bpduguard enable
+ exit
+ip dhcp snooping
+ip dhcp snooping vlan 110
+no ip dhcp snooping information option
+interface GigabitEthernet0/1
+ ip dhcp snooping trust
+ exit
+
+! --- Phase 9: 운영관리 ---
+ntp server 10.10.50.40
+service timestamps log datetime msec
+logging host 10.10.50.40
+snmp-server community HanbitRO RO
+lldp run
+end
+
+copy running-config startup-config
+
+copy running-config tftp:
+10.10.50.40
+BR-SW-confg
+
+
+
+1.SRV-WEB → Desktop → IP Configuration: IPv6 Static
+주소 2001:DB8:10:50::20 / 64, 
+게이트웨이 2001:DB8:10:50::2 입력.
+
+2.PC 6대 (STAFF-PC1·2, DEV-PC1·2, BR-PC1·2) → Desktop → IP Configuration: IPv6를 Automatic
+
+
+[검증]
+
+[Phase 8 완료 검증]
+ (HQ-EDGE, BR-R, CORE1, CORE2, ACC1, ACC2, SRV-SW, BR-SW)
+{성공 기준: SSH Enabled - version 2.0이 표시되고, MGMT-ONLY ACL에 permit 10.10.99.0이 등록되어 있어야 합니다.}
+
+show ip ssh
+show access-lists MGMT-ONLY
+
+(ADMIN-PC)
+{성공 기준: ADMIN-PC(10.10.99.100)에서 ssh -l netadmin 10.10.99.2 실행 시 암호(Admin!23) 입력 후 접속에 성공해야 하며, telnet 시도는 거부되어야 합니다. STAFF-PC1에서 같은 ssh 명령을 실행했을 때는 접속이 거부(Refused/Timeout)되어야 정상입니다.}
+
+ssh -l netadmin 10.10.99.2
+telnet 10.10.99.2
+
+(CORE1, CORE2)
+{성공 기준: permit udp any any eq bootps와 permit udp any host 10.10.50.10 eq domain 규칙이 deny ip any 10.0.0.0 0.255.255.255보다 상단(낮은 시퀀스 번호)에 위치해야 합니다.}
+
+show access-lists GUEST-IN
+
+(ACC1, ACC2, BR-SW)
+{성공 기준: Port Security : Enabled, Port Status : Secure-up 상태여야 하며, show ip dhcp snooping 결과에서 업링크(Gi0/1~2, BR-SW는 Gi0/1)만 Trusted: yes로 표시되어야 합니다}
+
+show port-security interface Fa0/1
+show ip dhcp snooping
+
+(STAFF-PC1, BR-PC1 명령 프롬프트)
+{성공 기준: Snooping 적용 후에도 169.254.x.x가 뜨지 않고 정상 대역(10.10.10.x / 10.20.10.x)과 게이트웨이(.1), DNS(10.10.50.10)를 그대로 받아오면 Option 82 충돌 없이 통과한 것입니다.}
+
+ipconfig /renew
+ipconfig /all
+
+[Phase 9 완료 검증]
+(HQ-EDGE, BR-R, CORE1, CORE2, ACC1, ACC2, SRV-SW, BR-SW)
+{성공 기준: show ntp status에서 Clock is synchronized가 뜨고, 모든 장비의 show clock 시각이 SRV-NMS와 일치하며, lldp neighbors에 인접 장비 이름이 조회되어야 합니다.}
+
+show ntp status
+show clock
+show cdp neighbors
+show lldp neighbors
+
+(CORE1)
+{성공 기준: SRV-NMS → Services → SYSLOG 창에 CORE1의 관리 IP(10.10.99.2) 및 타임스탬프와 함께 인터페이스 Up/Down 로그가 기록됩니다.}
+
+configure terminal
+interface GigabitEthernet1/0/1
+ shutdown
+ no shutdown
+ exit
+
+(ADMIN-PC)
+{성공 기준: 결과 창에 CORE1 이름이 출력됩니다.}
+
+ADMIN-PC → Desktop → MIB Browser
+입력값: Address 10.10.99.2, Community HanbitRO, Version v2c 설정 후 
+좌측 트리(router_std_mib → mib-2 → system → sysName) 선택 및 Get 실행.
+
+(SRV-NMS)
+{성공 기준: CORE1-confg, CORE2-confg, ACC1-confg, ACC2-confg, SRV-SW-confg, HQ-EDGE-confg, BR-R-confg, BR-SW-confg 총 8개 파일이 모두 존재해야 합니다.}
+
+SRV-NMS → Services → TFTP 파일 목록
+
+
+[Phase 10 완료 검증]
+(CORE1, CORE2, HQ-EDGE, BR-R)
+{성공 기준: HQ-EDGE에서 show ipv6 ospf neighbor 실행 시
+ 이웃 3대(1.1.1.1, 2.2.2.2, 4.4.4.4)가 모두 FULL 상태여야 하며,
+ 라우팅 테이블에 OI 또는 O 경로로 
+본사(2001:DB8:10:...)와 
+지사(2001:DB8:20:110::/64) 프리픽스가 모두 보여야 합니다}
+
+show ipv6 interface brief
+show ipv6 ospf neighbor
+show ipv6 route ospf
+
+(BR-PC1)
+{성공 기준: STAFF-PC1이 2001:DB8:10:10:... 주소를 자동으로 받았고, 사내 웹서버(2001:DB8:10:50::20) 및 지사 BR-PC1로의 IPv6 ping이 100% 성공하며 기존 IPv4 ping도 동시에 유지되어야 합니다.}
+
+ipv6config
+ping 2001:DB8:10:50::20
+ping [BR-PC1의_2001:DB8:20:110_주소]
